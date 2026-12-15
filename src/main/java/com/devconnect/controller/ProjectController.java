@@ -1,6 +1,7 @@
 package com.devconnect.controller;
 
 import com.devconnect.model.Project;
+import com.devconnect.model.ProjectMember;
 import com.devconnect.service.ProjectService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,11 @@ public class ProjectController {
         return projectService.getProjectById(id)
             .map(ResponseEntity::ok)
             .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{id}/members")
+    public ResponseEntity<List<ProjectMember>> getProjectMembers(@PathVariable Long id) {
+        return ResponseEntity.ok(projectService.getProjectMembers(id));
     }
 
     @PostMapping

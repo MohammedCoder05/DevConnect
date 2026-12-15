@@ -21,7 +21,7 @@ public class SkillController {
 
     @PostMapping
     public ResponseEntity<Skill> addSkill(@RequestBody Map<String, String> payload) {
-        Skill created = skillService.addSkill(payload.get("name"));
+        Skill created = skillService.addSkill(payload.get("name"), payload.get("category"));
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 

@@ -1,12 +1,13 @@
 package com.devconnect.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Developer is a JPA entity mapped to the "developers" table.
+ * Developer is a JPA entity mapped to the "developers" table with relational associations.
  */
 @Entity
 @Table(name = "developers",
@@ -19,13 +20,13 @@ public class Developer {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "name", nullable = false, length = 100)
+    @Column(nullable = false, length = 100)
     private String name;
 
-    @Column(name = "email", nullable = false, unique = true, length = 255)
+    @Column(nullable = false, unique = true, length = 255)
     private String email;
 
-    @Column(name = "bio", length = 1000)
+    @Column(length = 1000)
     private String bio;
 
     @Column(name = "github_url")
@@ -34,13 +35,21 @@ public class Developer {
     @Column(name = "linkedin_url")
     private String linkedinUrl;
 
-    @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
         name = "developer_skills",
-        joinColumns = @JoinColumn(name = "developer_id")
+        joinColumns = @JoinColumn(name = "developer_id"),
+        inverseJoinColumns = @JoinColumn(name = "skill_id")
     )
-    @Column(name = "skill")
-    private List<String> skills = new ArrayList<>();
+    private List<Skill> skills = new ArrayList<>();
+
+    @OneToMany(mappedBy = "owner", cascade = CascadeType.ALL)
+    @JsonIgnore
+    private List<Project> ownedProjects = new ArrayList<>();
+
+    @OneToMany(mappedBy = "developer", cascade = CascadeType.ALL)
+    @JsonIgnore
+    private List<ProjectMember> projectMembers = new ArrayList<>();
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -84,8 +93,14 @@ public class Developer {
     public String getLinkedinUrl() { return linkedinUrl; }
     public void setLinkedinUrl(String linkedinUrl) { this.linkedinUrl = linkedinUrl; }
 
-    public List<String> getSkills() { return skills; }
-    public void setSkills(List<String> skills) { this.skills = skills; }
+    public List<Skill> getSkills() { return skills; }
+    public void setSkills(List<Skill> skills) { this.skills = skills; }
+
+    public List<Project> getOwnedProjects() { return ownedProjects; }
+    public void setOwnedProjects(List<Project> ownedProjects) { this.ownedProjects = ownedProjects; }
+
+    public List<ProjectMember> getProjectMembers() { return projectMembers; }
+    public void setProjectMembers(List<ProjectMember> projectMembers) { this.projectMembers = projectMembers; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

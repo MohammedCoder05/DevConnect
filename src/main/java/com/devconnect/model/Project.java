@@ -1,12 +1,14 @@
 package com.devconnect.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Project is a JPA entity mapped to the "projects" table (TICKET-010).
+ * Project is a JPA entity with owner, techStack, and members relationships.
  */
 @Entity
 @Table(name = "projects")
@@ -22,19 +24,26 @@ public class Project {
     @Column(length = 2000)
     private String description;
 
-    @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(
-        name = "project_tech_stack",
-        joinColumns = @JoinColumn(name = "project_id")
-    )
-    @Column(name = "tech")
-    private List<String> techStack = new ArrayList<>();
-
-    @Column(name = "owner_id")
-    private Long ownerId;
-
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String status = "OPEN";
+    private ProjectStatus status = ProjectStatus.OPEN;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    private Developer owner;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+        name = "project_tech_stack",
+        joinColumns = @JoinColumn(name = "project_id"),
+        inverseJoinColumns = @JoinColumn(name = "skill_id")
+    )
+    private List<Skill> techStack = new ArrayList<>();
+
+    @OneToMany(mappedBy = "project", cascade = CascadeType.ALL)
+    @JsonIgnore
+    private List<ProjectMember> members = new ArrayList<>();
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -44,8 +53,8 @@ public class Project {
 
     @PrePersist
     protected void onCreate() {
-        if (status == null || status.isBlank()) {
-            status = "OPEN";
+        if (status == null) {
+            status = ProjectStatus.OPEN;
         }
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
@@ -67,14 +76,17 @@ public class Project {
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
-    public List<String> getTechStack() { return techStack; }
-    public void setTechStack(List<String> techStack) { this.techStack = techStack; }
+    public ProjectStatus getStatus() { return status; }
+    public void setStatus(ProjectStatus status) { this.status = status; }
 
-    public Long getOwnerId() { return ownerId; }
-    public void setOwnerId(Long ownerId) { this.ownerId = ownerId; }
+    public Developer getOwner() { return owner; }
+    public void setOwner(Developer owner) { this.owner = owner; }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public List<Skill> getTechStack() { return techStack; }
+    public void setTechStack(List<Skill> techStack) { this.techStack = techStack; }
+
+    public List<ProjectMember> getMembers() { return members; }
+    public void setMembers(List<ProjectMember> members) { this.members = members; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

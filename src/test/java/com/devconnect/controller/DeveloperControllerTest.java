@@ -26,17 +26,26 @@ class DeveloperControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    private void createDeveloper(String name, String email, String skillsJson) throws Exception {
+    private void createSkill(String name, String category) throws Exception {
+        mockMvc.perform(post("/api/v1/skills")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"%s\",\"category\":\"%s\"}".formatted(name, category)))
+                .andExpect(status().isCreated());
+    }
+
+    private void createDeveloper(String name, String email, String skillIdsParam) throws Exception {
+        String url = skillIdsParam == null
+                ? "/api/v1/developers"
+                : "/api/v1/developers?skillIds=" + skillIdsParam;
         String body = """
                 {
                   "name": "%s",
                   "email": "%s",
-                  "bio": "Backend engineer",
-                  "skills": %s
+                  "bio": "Backend engineer"
                 }
-                """.formatted(name, email, skillsJson);
+                """.formatted(name, email);
 
-        mockMvc.perform(post("/api/v1/developers")
+        mockMvc.perform(post(url)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
                 .andExpect(status().isCreated());
@@ -44,11 +53,20 @@ class DeveloperControllerTest {
 
     @Test
     void createGetUpdatePatchAndDeleteDeveloper() throws Exception {
-        createDeveloper("Riya Sharma", "riya@devconnect.io", "[\"Java\", \"Spring Boot\"]");
+        createSkill("Java", "Backend");
+        createSkill("Spring Boot", "Backend");
+        createDeveloper("Riya Sharma", "riya@devconnect.io", "1");
+
+        mockMvc.perform(post("/api/v1/developers/1/skills")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[2]"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.skills", hasSize(2)));
 
         mockMvc.perform(get("/api/v1/developers/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Riya Sharma"));
+                .andExpect(jsonPath("$.name").value("Riya Sharma"))
+                .andExpect(jsonPath("$.skills", hasSize(2)));
 
         mockMvc.perform(get("/api/v1/developers/999"))
                 .andExpect(status().isNotFound());
@@ -61,7 +79,7 @@ class DeveloperControllerTest {
 
         mockMvc.perform(put("/api/v1/developers/1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Riya S\",\"email\":\"riya@devconnect.io\",\"skills\":[\"Go\"]}"))
+                .content("{\"name\":\"Riya S\",\"email\":\"riya@devconnect.io\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Riya S"));
 
@@ -71,8 +89,10 @@ class DeveloperControllerTest {
 
     @Test
     void searchSortAndMetricsWorkAcrossLayers() throws Exception {
-        createDeveloper("Zara", "zara@devconnect.io", "[\"Python\"]");
-        createDeveloper("Arjun", "arjun@devconnect.io", "[\"Java\"]");
+        createSkill("Python", "Backend");
+        createSkill("Java", "Backend");
+        createDeveloper("Zara", "zara@devconnect.io", "1");
+        createDeveloper("Arjun", "arjun@devconnect.io", "2");
 
         mockMvc.perform(get("/api/v1/developers/search").param("skill", "java"))
                 .andExpect(status().isOk())

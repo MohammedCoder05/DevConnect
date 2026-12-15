@@ -8,7 +8,6 @@ import java.util.Optional;
 
 /**
  * DeveloperService defines the business operations for developer profiles.
- * The controller depends on this interface, not on any specific implementation.
  */
 public interface DeveloperService {
 
@@ -17,6 +16,10 @@ public interface DeveloperService {
     Optional<Developer> getDeveloperById(Long id);
 
     Developer createDeveloper(Developer developer);
+
+    Developer createDeveloper(Developer developer, List<Long> skillIds);
+
+    Developer addSkillsToDeveloper(Long developerId, List<Long> skillIds);
 
     Developer updateDeveloper(Long id, Developer developer);
 

@@ -24,13 +24,17 @@ class ProjectAndSkillControllerTest {
     private MockMvc mockMvc;
 
     @Test
-    void projectCrudEndpointsWork() throws Exception {
+    void projectCrudAndMembersEndpointsWork() throws Exception {
+        mockMvc.perform(post("/api/v1/developers")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Riya\",\"email\":\"riya@devconnect.io\"}"))
+                .andExpect(status().isCreated());
+
         String body = """
                 {
                   "title": "DevConnect API",
                   "description": "Developer collaboration backend",
-                  "techStack": ["Java", "Spring Boot"],
-                  "ownerId": 1
+                  "owner": { "id": 1 }
                 }
                 """;
 
@@ -45,9 +49,11 @@ class ProjectAndSkillControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
 
-        mockMvc.perform(get("/api/v1/projects/1"))
+        mockMvc.perform(get("/api/v1/projects/1/members"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.title").value("DevConnect API"));
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].role").value("OWNER"))
+                .andExpect(jsonPath("$[0].developer.name").value("Riya"));
 
         mockMvc.perform(delete("/api/v1/projects/1"))
                 .andExpect(status().isNoContent());
@@ -57,10 +63,11 @@ class ProjectAndSkillControllerTest {
     void skillCrudEndpointsWork() throws Exception {
         mockMvc.perform(post("/api/v1/skills")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Java\"}"))
+                .content("{\"name\":\"Java\",\"category\":\"Backend\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.name").value("Java"));
+                .andExpect(jsonPath("$.name").value("Java"))
+                .andExpect(jsonPath("$.category").value("Backend"));
 
         mockMvc.perform(get("/api/v1/skills"))
                 .andExpect(status().isOk())

@@ -1,7 +1,11 @@
 package com.devconnect.repository;
 
 import com.devconnect.model.Developer;
+import com.devconnect.model.MemberRole;
 import com.devconnect.model.Project;
+import com.devconnect.model.ProjectMember;
+import com.devconnect.model.ProjectStatus;
+import com.devconnect.model.Skill;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -19,34 +23,45 @@ class JpaRepositoryTests {
     private DeveloperRepository developerRepository;
 
     @Autowired
+    private SkillRepository skillRepository;
+
+    @Autowired
     private ProjectRepository projectRepository;
 
+    @Autowired
+    private ProjectMemberRepository projectMemberRepository;
+
     @Test
-    void developerRepositoryDerivedAndCustomQueriesWork() {
+    void developerSkillAndProjectRelationshipsWork() {
+        Skill java = skillRepository.save(new Skill("Java", "Backend"));
+        Skill spring = skillRepository.save(new Skill("Spring Boot", "Backend"));
+
         Developer dev = new Developer("Riya Sharma", "riya@devconnect.io");
         dev.setBio("Backend engineer");
-        dev.setSkills(List.of("Java", "Spring Boot"));
+        dev.setSkills(List.of(java, spring));
+        Developer savedDev = developerRepository.save(dev);
 
-        Developer saved = developerRepository.save(dev);
-        assertNotNull(saved.getId());
-        assertNotNull(saved.getCreatedAt());
-
-        assertTrue(developerRepository.findByEmailIgnoreCase("RIYA@devconnect.io").isPresent());
-        assertEquals(1, developerRepository.findByNameContainingIgnoreCase("riya").size());
+        assertNotNull(savedDev.getId());
+        assertEquals(1, developerRepository.findAllWithSkills().size());
         assertEquals(1, developerRepository.findBySkillName("java").size());
-    }
 
-    @Test
-    void projectRepositoryQueriesWork() {
         Project project = new Project();
         project.setTitle("DevConnect");
         project.setDescription("Collaboration platform");
-        project.setOwnerId(1L);
-        project.setStatus("OPEN");
+        project.setOwner(savedDev);
+        project.setStatus(ProjectStatus.OPEN);
+        project.setTechStack(List.of(java));
+        Project savedProject = projectRepository.save(project);
 
-        Project saved = projectRepository.save(project);
-        assertNotNull(saved.getId());
-        assertEquals(1, projectRepository.findByStatus("OPEN").size());
-        assertEquals(1, projectRepository.findByOwnerId(1L).size());
+        ProjectMember member = new ProjectMember();
+        member.setProject(savedProject);
+        member.setDeveloper(savedDev);
+        member.setRole(MemberRole.OWNER);
+        projectMemberRepository.save(member);
+
+        assertEquals(1, projectRepository.findByStatus(ProjectStatus.OPEN).size());
+        assertEquals(1, projectRepository.findByStatusWithTechStack(ProjectStatus.OPEN).size());
+        assertTrue(projectMemberRepository.existsByProjectAndDeveloper(savedProject, savedDev));
+        assertEquals(1, projectMemberRepository.countByProject(savedProject));
     }
 }

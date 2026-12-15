@@ -1,6 +1,10 @@
 package com.devconnect.repository;
 
 import com.devconnect.model.Developer;
+import com.devconnect.model.Skill;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -12,20 +16,24 @@ import java.util.Optional;
 @Repository
 public interface DeveloperRepository extends JpaRepository<Developer, Long> {
 
-    Optional<Developer> findByEmail(String email);
-
     Optional<Developer> findByEmailIgnoreCase(String email);
+
+    boolean existsByEmail(String email);
 
     List<Developer> findByNameContainingIgnoreCase(String name);
 
-    Optional<Developer> findByEmailAndName(String email, String name);
+    @EntityGraph(attributePaths = {"skills"})
+    Optional<Developer> findWithSkillsById(Long id);
 
-    @Query("SELECT DISTINCT d FROM Developer d " +
-           "JOIN d.skills s " +
-           "WHERE LOWER(s) = LOWER(:skillName)")
+    @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s WHERE s = :skill")
+    List<Developer> findBySkillsContaining(@Param("skill") Skill skill);
+
+    @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s WHERE LOWER(s.name) = LOWER(:skillName)")
     List<Developer> findBySkillName(@Param("skillName") String skillName);
 
-    @Query(value = "SELECT * FROM developers WHERE created_at > NOW() - INTERVAL '7 days'",
-           nativeQuery = true)
-    List<Developer> findRecentlyJoined();
+    @Query("SELECT DISTINCT d FROM Developer d JOIN d.skills s WHERE LOWER(s.name) = LOWER(:skillName)")
+    Page<Developer> findBySkillName(@Param("skillName") String skillName, Pageable pageable);
+
+    @Query("SELECT DISTINCT d FROM Developer d LEFT JOIN FETCH d.skills")
+    List<Developer> findAllWithSkills();
 }

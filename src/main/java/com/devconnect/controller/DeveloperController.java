@@ -12,7 +12,6 @@ import java.util.Map;
 
 /**
  * DeveloperController handles HTTP layer only.
- * All business logic lives in DeveloperService.
  */
 @RestController
 @RequestMapping("/api/v1/developers")
@@ -53,9 +52,18 @@ public class DeveloperController {
     }
 
     @PostMapping
-    public ResponseEntity<Developer> createDeveloper(@RequestBody Developer developer) {
-        Developer created = developerService.createDeveloper(developer);
+    public ResponseEntity<Developer> createDeveloper(
+            @RequestBody Developer developer,
+            @RequestParam(required = false) List<Long> skillIds) {
+        Developer created = developerService.createDeveloper(developer, skillIds);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PostMapping("/{id}/skills")
+    public ResponseEntity<Developer> addSkillsToDeveloper(
+            @PathVariable Long id,
+            @RequestBody List<Long> skillIds) {
+        return ResponseEntity.ok(developerService.addSkillsToDeveloper(id, skillIds));
     }
 
     @PutMapping("/{id}")

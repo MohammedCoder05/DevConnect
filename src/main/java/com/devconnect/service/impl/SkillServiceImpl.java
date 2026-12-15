@@ -1,48 +1,48 @@
 package com.devconnect.service.impl;
 
 import com.devconnect.model.Skill;
+import com.devconnect.repository.SkillRepository;
 import com.devconnect.service.SkillService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
 @Service
+@Transactional(readOnly = true)
 public class SkillServiceImpl implements SkillService {
 
-    private final Map<Long, Skill> skillStore = new ConcurrentHashMap<>();
-    private final AtomicLong idCounter = new AtomicLong(1);
+    private final SkillRepository skillRepository;
+
+    public SkillServiceImpl(SkillRepository skillRepository) {
+        this.skillRepository = skillRepository;
+    }
 
     @Override
-    public Skill addSkill(String name) {
+    @Transactional
+    public Skill addSkill(String name, String category) {
         if (name == null || name.isBlank()) {
             throw new RuntimeException("Skill name is required");
         }
         String trimmed = name.trim();
-        boolean exists = skillStore.values().stream()
-            .anyMatch(s -> s.getName().equalsIgnoreCase(trimmed));
-        if (exists) {
+        if (skillRepository.existsByNameIgnoreCase(trimmed)) {
             throw new RuntimeException("Skill already exists: " + trimmed);
         }
-
-        Skill skill = new Skill(idCounter.getAndIncrement(), trimmed);
-        skillStore.put(skill.getId(), skill);
-        return skill;
+        Skill skill = new Skill(trimmed, category);
+        return skillRepository.save(skill);
     }
 
     @Override
     public List<Skill> getAllSkills() {
-        return new ArrayList<>(skillStore.values());
+        return skillRepository.findAll();
     }
 
     @Override
+    @Transactional
     public void deleteSkill(Long id) {
-        if (!skillStore.containsKey(id)) {
+        if (!skillRepository.existsById(id)) {
             throw new RuntimeException("Skill not found with id: " + id);
         }
-        skillStore.remove(id);
+        skillRepository.deleteById(id);
     }
 }
