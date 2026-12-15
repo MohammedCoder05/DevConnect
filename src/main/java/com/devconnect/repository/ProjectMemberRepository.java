@@ -21,4 +21,6 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, Lo
     boolean existsByProjectAndDeveloper(Project project, Developer developer);
 
     long countByProject(Project project);
+
+    long countByProjectAndStatus(Project project, String status);
 }

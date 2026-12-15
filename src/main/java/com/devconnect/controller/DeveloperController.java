@@ -2,8 +2,11 @@ package com.devconnect.controller;
 
 import com.devconnect.dto.developer.CreateDeveloperRequest;
 import com.devconnect.dto.developer.DeveloperResponse;
+import com.devconnect.dto.developer.PatchDeveloperRequest;
 import com.devconnect.dto.developer.UpdateDeveloperRequest;
+import com.devconnect.dto.project.ProjectResponse;
 import com.devconnect.service.DeveloperService;
+import com.devconnect.service.ProjectService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -25,9 +28,13 @@ import java.util.List;
 public class DeveloperController {
 
     private final DeveloperService developerService;
+    private final ProjectService projectService;
 
-    public DeveloperController(DeveloperService developerService) {
+    public DeveloperController(
+            DeveloperService developerService,
+            ProjectService projectService) {
         this.developerService = developerService;
+        this.projectService = projectService;
     }
 
     @PostMapping
@@ -64,12 +71,24 @@ public class DeveloperController {
         return ResponseEntity.ok(developerService.getDeveloperById(id));
     }
 
+    @GetMapping("/{id}/projects")
+    public ResponseEntity<List<ProjectResponse>> getProjectsForDeveloper(
+            @Positive(message = "Developer ID must be positive") @PathVariable Long id) {
+        return ResponseEntity.ok(projectService.getProjectsByDeveloperId(id));
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<DeveloperResponse> updateDeveloper(
             @Positive(message = "Developer ID must be positive") @PathVariable Long id,
             @Valid @RequestBody UpdateDeveloperRequest request) {
-        DeveloperResponse response = developerService.updateDeveloper(id, request);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(developerService.updateDeveloper(id, request));
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<DeveloperResponse> patchDeveloper(
+            @Positive(message = "Developer ID must be positive") @PathVariable Long id,
+            @Valid @RequestBody PatchDeveloperRequest request) {
+        return ResponseEntity.ok(developerService.patchDeveloper(id, request));
     }
 
     @PostMapping("/{id}/skills")

@@ -2,6 +2,8 @@ package com.devconnect.service.impl;
 
 import com.devconnect.dto.skill.CreateSkillRequest;
 import com.devconnect.dto.skill.SkillResponse;
+import com.devconnect.exception.DuplicateResourceException;
+import com.devconnect.exception.ResourceNotFoundException;
 import com.devconnect.model.Skill;
 import com.devconnect.repository.SkillRepository;
 import com.devconnect.service.SkillService;
@@ -26,7 +28,7 @@ public class SkillServiceImpl implements SkillService {
     public SkillResponse addSkill(CreateSkillRequest request) {
         String trimmedName = request.getName().trim();
         if (skillRepository.existsByNameIgnoreCase(trimmedName)) {
-            throw new RuntimeException("Skill already exists: " + trimmedName);
+            throw new DuplicateResourceException("Skill already exists: " + trimmedName);
         }
 
         Skill skill = new Skill();
@@ -49,7 +51,7 @@ public class SkillServiceImpl implements SkillService {
     @Transactional
     public void deleteSkill(Long id) {
         if (!skillRepository.existsById(id)) {
-            throw new RuntimeException("Skill not found with id: " + id);
+            throw new ResourceNotFoundException("Skill not found with id: " + id);
         }
         skillRepository.deleteById(id);
     }

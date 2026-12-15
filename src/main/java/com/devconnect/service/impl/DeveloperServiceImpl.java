@@ -2,7 +2,11 @@ package com.devconnect.service.impl;
 
 import com.devconnect.dto.developer.CreateDeveloperRequest;
 import com.devconnect.dto.developer.DeveloperResponse;
+import com.devconnect.dto.developer.PatchDeveloperRequest;
 import com.devconnect.dto.developer.UpdateDeveloperRequest;
+import com.devconnect.exception.BadRequestException;
+import com.devconnect.exception.DuplicateResourceException;
+import com.devconnect.exception.ResourceNotFoundException;
 import com.devconnect.model.Developer;
 import com.devconnect.model.Skill;
 import com.devconnect.repository.DeveloperRepository;
@@ -41,7 +45,7 @@ public class DeveloperServiceImpl implements DeveloperService {
         metrics.incrementAndGet();
 
         if (developerRepository.findByEmailIgnoreCase(request.getEmail()).isPresent()) {
-            throw new RuntimeException(
+            throw new DuplicateResourceException(
                 "A developer with email '" + request.getEmail() + "' already exists"
             );
         }
@@ -55,11 +59,7 @@ public class DeveloperServiceImpl implements DeveloperService {
         developer.setLinkedinUrl(request.getLinkedinUrl());
 
         if (request.getSkillIds() != null && !request.getSkillIds().isEmpty()) {
-            List<Skill> skills = skillRepository.findAllById(request.getSkillIds());
-            if (skills.size() > MAX_SKILLS) {
-                throw new RuntimeException("Cannot have more than 10 skills");
-            }
-            developer.setSkills(new ArrayList<>(skills));
+            developer.setSkills(resolveSkills(request.getSkillIds()));
         }
 
         Developer saved = developerRepository.save(developer);
@@ -79,7 +79,7 @@ public class DeveloperServiceImpl implements DeveloperService {
     public DeveloperResponse getDeveloperById(Long id) {
         metrics.incrementAndGet();
         Developer developer = developerRepository.findWithSkillsById(id)
-                .orElseThrow(() -> new RuntimeException("Developer not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Developer not found with id: " + id));
         return DeveloperResponse.from(developer);
     }
 
@@ -89,15 +89,54 @@ public class DeveloperServiceImpl implements DeveloperService {
         metrics.incrementAndGet();
 
         Developer developer = developerRepository.findWithSkillsById(id)
-                .orElseThrow(() -> new RuntimeException("Developer not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Developer not found with id: " + id));
+
+        if (!request.getEmail().equalsIgnoreCase(developer.getEmail())
+                && developerRepository.findByEmailIgnoreCase(request.getEmail()).isPresent()) {
+            throw new DuplicateResourceException(
+                "A developer with email '" + request.getEmail() + "' already exists"
+            );
+        }
+
+        // Full update (PUT): replace all user-editable fields; clear omitted optional fields
+        developer.setName(request.getName());
+        developer.setEmail(request.getEmail());
+        developer.setBio(request.getBio());
+        developer.setYearsOfExperience(request.getYearsOfExperience());
+        developer.setGithubUsername(request.getGithubUsername());
+        developer.setLinkedinUrl(request.getLinkedinUrl());
+
+        if (request.getSkillIds() != null) {
+            developer.setSkills(resolveSkills(request.getSkillIds()));
+        } else {
+            developer.setSkills(new ArrayList<>());
+        }
+
+        Developer saved = developerRepository.save(developer);
+        return DeveloperResponse.from(saved);
+    }
+
+    @Override
+    @Transactional
+    public DeveloperResponse patchDeveloper(Long id, PatchDeveloperRequest request) {
+        metrics.incrementAndGet();
+
+        Developer developer = developerRepository.findWithSkillsById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Developer not found with id: " + id));
 
         if (request.getName() != null) {
+            if (request.getName().isBlank()) {
+                throw new BadRequestException("Name must not be blank");
+            }
             developer.setName(request.getName());
         }
         if (request.getEmail() != null) {
+            if (request.getEmail().isBlank()) {
+                throw new BadRequestException("Email must not be blank");
+            }
             if (!request.getEmail().equalsIgnoreCase(developer.getEmail())
                     && developerRepository.findByEmailIgnoreCase(request.getEmail()).isPresent()) {
-                throw new RuntimeException(
+                throw new DuplicateResourceException(
                     "A developer with email '" + request.getEmail() + "' already exists"
                 );
             }
@@ -115,6 +154,9 @@ public class DeveloperServiceImpl implements DeveloperService {
         if (request.getLinkedinUrl() != null) {
             developer.setLinkedinUrl(request.getLinkedinUrl());
         }
+        if (request.getSkillIds() != null) {
+            developer.setSkills(resolveSkills(request.getSkillIds()));
+        }
 
         Developer saved = developerRepository.save(developer);
         return DeveloperResponse.from(saved);
@@ -126,9 +168,9 @@ public class DeveloperServiceImpl implements DeveloperService {
         metrics.incrementAndGet();
 
         Developer developer = developerRepository.findWithSkillsById(developerId)
-                .orElseThrow(() -> new RuntimeException("Developer not found with id: " + developerId));
+                .orElseThrow(() -> new ResourceNotFoundException("Developer not found with id: " + developerId));
 
-        List<Skill> skills = skillRepository.findAllById(skillIds);
+        List<Skill> skills = resolveSkills(skillIds);
         for (Skill skill : skills) {
             if (developer.getSkills().stream().noneMatch(s -> s.getId().equals(skill.getId()))) {
                 developer.getSkills().add(skill);
@@ -136,7 +178,7 @@ public class DeveloperServiceImpl implements DeveloperService {
         }
 
         if (developer.getSkills().size() > MAX_SKILLS) {
-            throw new RuntimeException("Cannot have more than 10 skills");
+            throw new BadRequestException("Cannot have more than 10 skills");
         }
 
         Developer saved = developerRepository.save(developer);
@@ -149,7 +191,7 @@ public class DeveloperServiceImpl implements DeveloperService {
         metrics.incrementAndGet();
 
         if (!developerRepository.existsById(id)) {
-            throw new RuntimeException("Developer not found with id: " + id);
+            throw new ResourceNotFoundException("Developer not found with id: " + id);
         }
         developerRepository.deleteById(id);
     }
@@ -160,7 +202,7 @@ public class DeveloperServiceImpl implements DeveloperService {
         if (skill == null || skill.isBlank()) {
             return getAllDevelopers();
         }
-        return developerRepository.findBySkillName(skill)
+        return developerRepository.findBySkillName(skill.trim())
                 .stream()
                 .map(DeveloperResponse::from)
                 .collect(Collectors.toList());
@@ -172,9 +214,21 @@ public class DeveloperServiceImpl implements DeveloperService {
         if (name == null || name.isBlank()) {
             return getAllDevelopers();
         }
-        return developerRepository.findByNameContainingIgnoreCase(name)
+        return developerRepository.findByNameContainingIgnoreCase(name.trim())
                 .stream()
                 .map(DeveloperResponse::from)
                 .collect(Collectors.toList());
+    }
+
+    private List<Skill> resolveSkills(List<Long> skillIds) {
+        List<Long> distinctIds = skillIds.stream().distinct().toList();
+        if (distinctIds.size() > MAX_SKILLS) {
+            throw new BadRequestException("Cannot have more than 10 skills");
+        }
+        List<Skill> skills = skillRepository.findAllById(distinctIds);
+        if (skills.size() != distinctIds.size()) {
+            throw new ResourceNotFoundException("One or more skill IDs were not found");
+        }
+        return new ArrayList<>(skills);
     }
 }

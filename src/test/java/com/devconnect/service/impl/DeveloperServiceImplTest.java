@@ -2,6 +2,7 @@ package com.devconnect.service.impl;
 
 import com.devconnect.dto.developer.CreateDeveloperRequest;
 import com.devconnect.dto.developer.DeveloperResponse;
+import com.devconnect.exception.DuplicateResourceException;
 import com.devconnect.model.Developer;
 import com.devconnect.model.Skill;
 import com.devconnect.repository.DeveloperRepository;
@@ -72,7 +73,7 @@ class DeveloperServiceImplTest {
 
         when(developerRepository.findByEmailIgnoreCase("riya@devconnect.io"))
                 .thenReturn(Optional.of(new Developer("Riya", "riya@devconnect.io")));
-        assertThrows(RuntimeException.class, () -> developerService.createDeveloper(request));
+        assertThrows(DuplicateResourceException.class, () -> developerService.createDeveloper(request));
         assertEquals(2L, metrics.getTotalApiCalls());
     }
 }

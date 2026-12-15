@@ -4,18 +4,29 @@ import com.devconnect.validation.NoHtmlContent;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+import java.util.List;
+
 /**
- * Request DTO for updating an existing Developer profile on DevConnect.
- * All fields are optional; non-null fields are validated and applied.
+ * Request DTO for FULL update (PUT /api/v1/developers/{id}).
+ *
+ * Required fields (name, email, yearsOfExperience) must be supplied.
+ * Optional fields (bio, githubUsername, linkedinUrl, skillIds) replace the existing
+ * values: omitting them or sending null clears them (skillIds becomes empty).
+ * Server-managed fields (id, createdAt, ownedProjects, projectMembers) are preserved.
  */
 public class UpdateDeveloperRequest {
 
+    @NotBlank(message = "Name is required and must not be blank")
     @Size(min = 2, max = 100, message = "Name must be between 2 and 100 characters")
     private String name;
 
+    @NotBlank(message = "Email is required and must not be blank")
     @Email(message = "Email must be a valid email address")
     @Size(max = 255, message = "Email must not exceed 255 characters")
     private String email;
@@ -24,6 +35,7 @@ public class UpdateDeveloperRequest {
     @NoHtmlContent(message = "Bio must not contain HTML tags")
     private String bio;
 
+    @NotNull(message = "Years of experience is required")
     @Min(value = 0, message = "Years of experience cannot be negative")
     @Max(value = 60, message = "Years of experience cannot exceed 60")
     private Integer yearsOfExperience;
@@ -37,6 +49,9 @@ public class UpdateDeveloperRequest {
 
     @Size(max = 255, message = "LinkedIn URL must not exceed 255 characters")
     private String linkedinUrl;
+
+    @Size(max = 10, message = "Cannot have more than 10 skills")
+    private List<@NotNull @Positive Long> skillIds;
 
     public UpdateDeveloperRequest() {}
 
@@ -57,4 +72,7 @@ public class UpdateDeveloperRequest {
 
     public String getLinkedinUrl() { return linkedinUrl; }
     public void setLinkedinUrl(String linkedinUrl) { this.linkedinUrl = linkedinUrl; }
+
+    public List<Long> getSkillIds() { return skillIds; }
+    public void setSkillIds(List<Long> skillIds) { this.skillIds = skillIds; }
 }

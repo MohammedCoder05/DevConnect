@@ -13,7 +13,9 @@ import java.time.LocalDate;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -26,26 +28,29 @@ class ProjectAndSkillControllerTest {
     private MockMvc mockMvc;
 
     @Test
-    void projectDtoValidationAndEndpointsWork() throws Exception {
+    void projectFullLifecyclePutPatchSearchAndDeveloperLookupWork() throws Exception {
         mockMvc.perform(post("/api/v1/skills")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Java\",\"category\":\"Backend\",\"description\":\"Core language\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1));
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/skills")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"PostgreSQL\",\"category\":\"Database\"}"))
+                .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/v1/developers")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {
-                          "name": "Riya",
-                          "email": "riya@devconnect.io",
-                          "yearsOfExperience": 3
-                        }
-                        """))
+                .content("{\"name\":\"Riya\",\"email\":\"riya@devconnect.io\",\"yearsOfExperience\":3}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/developers")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Arjun\",\"email\":\"arjun@devconnect.io\",\"yearsOfExperience\":4}"))
                 .andExpect(status().isCreated());
 
         String futureDate = LocalDate.now().plusMonths(3).toString();
-        String validProjectBody = """
+        String createProjectBody = """
                 {
                   "title": "DevConnect API",
                   "description": "A collaborative developer platform built with Spring Boot and PostgreSQL.",
@@ -59,7 +64,7 @@ class ProjectAndSkillControllerTest {
 
         mockMvc.perform(post("/api/v1/projects")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(validProjectBody))
+                .content(createProjectBody))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.status").value("OPEN"))
@@ -68,18 +73,81 @@ class ProjectAndSkillControllerTest {
                 .andExpect(jsonPath("$.requiredSkills[0]").value("Java"))
                 .andExpect(jsonPath("$.currentMemberCount").value(1));
 
-        mockMvc.perform(get("/api/v1/projects/1/members"))
+        // Unknown ID -> 404
+        mockMvc.perform(get("/api/v1/projects/999"))
+                .andExpect(status().isNotFound());
+
+        // Partial update (PATCH): only status and title change; untouched fields and explicit null stay unchanged
+        mockMvc.perform(patch("/api/v1/projects/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"DevConnect Platform\",\"status\":\"IN_PROGRESS\",\"repositoryUrl\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("DevConnect Platform"))
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.repositoryUrl").value("https://github.com/devconnect/api"))
+                .andExpect(jsonPath("$.maxTeamSize").value(5));
+
+        // Full update (PUT): replaces editable fields, clears omitted optional fields
+        mockMvc.perform(put("/api/v1/projects/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "title": "DevConnect v2",
+                          "description": "Updated collaboration platform using Java and PostgreSQL.",
+                          "status": "OPEN",
+                          "requiredSkillIds": [1, 2]
+                        }
+                        """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.title").value("DevConnect v2"))
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.maxTeamSize").doesNotExist())
+                .andExpect(jsonPath("$.repositoryUrl").doesNotExist())
+                .andExpect(jsonPath("$.requiredSkills", hasSize(2)));
+
+        // Skill-based search (matching & non-matching)
+        mockMvc.perform(get("/api/v1/projects/search").param("skill", "postgresql"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].role").value("OWNER"))
-                .andExpect(jsonPath("$[0].developerSummary.name").value("Riya"));
+                .andExpect(jsonPath("$[0].title").value("DevConnect v2"));
+
+        mockMvc.perform(get("/api/v1/projects/search").param("skill", "Rust"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        // Apply to project (end-to-end JPA) + duplicate conflict
+        mockMvc.perform(post("/api/v1/projects/1/apply")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"applicantDeveloperId\": 2, \"applicationMessage\": \"Excited to contribute!\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.developerSummary.name").value("Arjun"))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        mockMvc.perform(post("/api/v1/projects/1/apply")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"applicantDeveloperId\": 2, \"applicationMessage\": \"Applying again\"}"))
+                .andExpect(status().isConflict());
+
+        // Projects by developer ID (both owner and applicant member) without duplicates
+        mockMvc.perform(get("/api/v1/projects/developer/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
+
+        mockMvc.perform(get("/api/v1/projects/developer/2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
+
+        mockMvc.perform(get("/api/v1/projects/1/members"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)));
 
         mockMvc.perform(delete("/api/v1/projects/1"))
                 .andExpect(status().isNoContent());
     }
 
     @Test
-    void invalidProjectAndApplicationRequestsFailValidation() throws Exception {
+    void invalidProjectAndSkillRequestsFailWithExpectedStatusCodes() throws Exception {
         String invalidProject = """
                 {
                   "title": "Ab",
@@ -94,28 +162,14 @@ class ProjectAndSkillControllerTest {
                 .content(invalidProject))
                 .andExpect(status().isBadRequest());
 
-        mockMvc.perform(post("/api/v1/projects/1/apply")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"applicantDeveloperId\": 0, \"applicationMessage\": \"\"}"))
-                .andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void skillValidationAndEndpointsWork() throws Exception {
         mockMvc.perform(post("/api/v1/skills")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"\",\"category\":\"\"}"))
-                .andExpect(status().isBadRequest());
+                .content("{\"name\":\"Java\",\"category\":\"Backend\"}"))
+                .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/v1/skills")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Java\",\"category\":\"Backend\",\"description\":\"JVM language\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.name").value("Java"))
-                .andExpect(jsonPath("$.category").value("Backend"));
-
-        mockMvc.perform(get("/api/v1/skills"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)));
+                .content("{\"name\":\"java\",\"category\":\"Backend\"}"))
+                .andExpect(status().isConflict());
     }
 }

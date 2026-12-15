@@ -1,8 +1,10 @@
 package com.devconnect.controller;
 
 import com.devconnect.dto.project.CreateProjectRequest;
+import com.devconnect.dto.project.PatchProjectRequest;
 import com.devconnect.dto.project.ProjectApplicationRequest;
 import com.devconnect.dto.project.ProjectResponse;
+import com.devconnect.dto.project.UpdateProjectRequest;
 import com.devconnect.service.ProjectService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
@@ -13,6 +15,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * REST controller for Project resources in DevConnect.
+ */
 @Validated
 @RestController
 @RequestMapping("/api/v1/projects")
@@ -42,6 +47,32 @@ public class ProjectController {
         return ResponseEntity.ok(projectService.getProjectById(id));
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<ProjectResponse> updateProject(
+            @Positive(message = "Project ID must be positive") @PathVariable Long id,
+            @Valid @RequestBody UpdateProjectRequest request) {
+        return ResponseEntity.ok(projectService.updateProject(id, request));
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<ProjectResponse> patchProject(
+            @Positive(message = "Project ID must be positive") @PathVariable Long id,
+            @Valid @RequestBody PatchProjectRequest request) {
+        return ResponseEntity.ok(projectService.patchProject(id, request));
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<List<ProjectResponse>> searchProjects(
+            @RequestParam(required = false) String skill) {
+        return ResponseEntity.ok(projectService.searchBySkill(skill));
+    }
+
+    @GetMapping("/developer/{developerId}")
+    public ResponseEntity<List<ProjectResponse>> getProjectsByDeveloper(
+            @Positive(message = "Developer ID must be positive") @PathVariable Long developerId) {
+        return ResponseEntity.ok(projectService.getProjectsByDeveloperId(developerId));
+    }
+
     @GetMapping("/{id}/members")
     public ResponseEntity<List<ProjectResponse.MemberSummary>> getProjectMembers(
             @Positive(message = "Project ID must be positive") @PathVariable Long id) {
@@ -49,11 +80,11 @@ public class ProjectController {
     }
 
     @PostMapping("/{projectId}/apply")
-    public ResponseEntity<Void> applyToProject(
+    public ResponseEntity<ProjectResponse.MemberSummary> applyToProject(
             @Positive(message = "Project ID must be positive") @PathVariable Long projectId,
             @Valid @RequestBody ProjectApplicationRequest request) {
-        projectService.applyToProject(projectId, request);
-        return ResponseEntity.status(HttpStatus.ACCEPTED).build();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(projectService.applyToProject(projectId, request));
     }
 
     @DeleteMapping("/{id}")

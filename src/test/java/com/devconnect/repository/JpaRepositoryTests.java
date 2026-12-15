@@ -32,7 +32,7 @@ class JpaRepositoryTests {
     private ProjectMemberRepository projectMemberRepository;
 
     @Test
-    void developerSkillAndProjectRelationshipsWork() {
+    void developerSkillAndProjectRelationshipsAndQueriesWork() {
         Skill java = skillRepository.save(new Skill("Java", "Backend"));
         Skill spring = skillRepository.save(new Skill("Spring Boot", "Backend"));
 
@@ -47,10 +47,10 @@ class JpaRepositoryTests {
 
         Project project = new Project();
         project.setTitle("DevConnect");
-        project.setDescription("Collaboration platform");
+        project.setDescription("Collaboration platform for engineers");
         project.setOwner(savedDev);
         project.setStatus(ProjectStatus.OPEN);
-        project.setTechStack(List.of(java));
+        project.setTechStack(List.of(java, spring));
         Project savedProject = projectRepository.save(project);
 
         ProjectMember member = new ProjectMember();
@@ -61,6 +61,8 @@ class JpaRepositoryTests {
 
         assertEquals(1, projectRepository.findByStatus(ProjectStatus.OPEN).size());
         assertEquals(1, projectRepository.findByStatusWithTechStack(ProjectStatus.OPEN).size());
+        assertEquals(1, projectRepository.findBySkillName("spring boot").size());
+        assertEquals(1, projectRepository.findByDeveloperId(savedDev.getId()).size());
         assertTrue(projectMemberRepository.existsByProjectAndDeveloper(savedProject, savedDev));
         assertEquals(1, projectMemberRepository.countByProject(savedProject));
     }
