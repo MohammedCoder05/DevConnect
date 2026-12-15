@@ -1,56 +1,54 @@
 package com.devconnect.service.impl;
 
 import com.devconnect.model.Developer;
+import com.devconnect.repository.DeveloperRepository;
 import com.devconnect.service.DeveloperService;
 import com.devconnect.util.DevConnectMetrics;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Collectors;
 
 /**
- * DeveloperServiceImpl implements all business logic for developer profiles.
+ * DeveloperServiceImpl uses DeveloperRepository for all data operations.
  */
 @Service
+@Transactional(readOnly = true)
 public class DeveloperServiceImpl implements DeveloperService {
 
     private static final int MAX_SKILLS = 10;
 
-    private final Map<Long, Developer> developerStore = new ConcurrentHashMap<>();
-    private final AtomicLong idCounter = new AtomicLong(1);
+    private final DeveloperRepository developerRepository;
     private final DevConnectMetrics metrics;
 
-    public DeveloperServiceImpl(DevConnectMetrics metrics) {
+    public DeveloperServiceImpl(
+            DeveloperRepository developerRepository,
+            DevConnectMetrics metrics) {
+        this.developerRepository = developerRepository;
         this.metrics = metrics;
     }
 
     @Override
     public List<Developer> getAllDevelopers() {
         metrics.incrementAndGet();
-        return new ArrayList<>(developerStore.values());
+        return developerRepository.findAll();
     }
 
     @Override
     public Optional<Developer> getDeveloperById(Long id) {
         metrics.incrementAndGet();
-        return Optional.ofNullable(developerStore.get(id));
+        return developerRepository.findById(id);
     }
 
     @Override
+    @Transactional
     public Developer createDeveloper(Developer developer) {
         metrics.incrementAndGet();
 
-        boolean emailTaken = developerStore.values().stream()
-            .anyMatch(d -> d.getEmail() != null &&
-                          d.getEmail().equalsIgnoreCase(developer.getEmail()));
-
-        if (emailTaken) {
+        if (developerRepository.findByEmailIgnoreCase(developer.getEmail()).isPresent()) {
             throw new RuntimeException("Email already registered: " + developer.getEmail());
         }
 
@@ -62,19 +60,16 @@ public class DeveloperServiceImpl implements DeveloperService {
             throw new RuntimeException("Cannot have more than 10 skills");
         }
 
-        developer.setId(idCounter.getAndIncrement());
-        developer.setCreatedAt(LocalDateTime.now());
-
-        developerStore.put(developer.getId(), developer);
-        return developer;
+        return developerRepository.save(developer);
     }
 
     @Override
+    @Transactional
     public Developer updateDeveloper(Long id, Developer updatedDeveloper) {
         metrics.incrementAndGet();
 
-        if (!developerStore.containsKey(id)) {
-            throw new RuntimeException("Developer not found with id: " + id);
+        if (!developerRepository.existsById(id)) {
+            throw new RuntimeException("Developer not found: " + id);
         }
 
         if (updatedDeveloper.getSkills() == null) {
@@ -85,22 +80,17 @@ public class DeveloperServiceImpl implements DeveloperService {
             throw new RuntimeException("Cannot have more than 10 skills");
         }
 
-        Developer existing = developerStore.get(id);
         updatedDeveloper.setId(id);
-        updatedDeveloper.setCreatedAt(existing.getCreatedAt());
-
-        developerStore.put(id, updatedDeveloper);
-        return updatedDeveloper;
+        return developerRepository.save(updatedDeveloper);
     }
 
     @Override
+    @Transactional
     public Developer patchDeveloper(Long id, Map<String, Object> updates) {
         metrics.incrementAndGet();
 
-        Developer developer = developerStore.get(id);
-        if (developer == null) {
-            throw new RuntimeException("Developer not found with id: " + id);
-        }
+        Developer developer = developerRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Developer not found: " + id));
 
         if (updates.containsKey("name")) {
             developer.setName((String) updates.get("name"));
@@ -115,17 +105,18 @@ public class DeveloperServiceImpl implements DeveloperService {
             developer.setLinkedinUrl((String) updates.get("linkedinUrl"));
         }
 
-        return developer;
+        return developerRepository.save(developer);
     }
 
     @Override
+    @Transactional
     public void deleteDeveloper(Long id) {
         metrics.incrementAndGet();
 
-        if (!developerStore.containsKey(id)) {
-            throw new RuntimeException("Developer not found with id: " + id);
+        if (!developerRepository.existsById(id)) {
+            throw new RuntimeException("Developer not found: " + id);
         }
-        developerStore.remove(id);
+        developerRepository.deleteById(id);
     }
 
     @Override
@@ -133,13 +124,9 @@ public class DeveloperServiceImpl implements DeveloperService {
         metrics.incrementAndGet();
 
         if (skill == null || skill.isBlank()) {
-            return new ArrayList<>(developerStore.values());
+            return developerRepository.findAll();
         }
-        return developerStore.values().stream()
-            .filter(d -> d.getSkills() != null &&
-                         d.getSkills().stream()
-                          .anyMatch(s -> s.equalsIgnoreCase(skill)))
-            .collect(Collectors.toList());
+        return developerRepository.findBySkillName(skill);
     }
 
     @Override
@@ -147,12 +134,8 @@ public class DeveloperServiceImpl implements DeveloperService {
         metrics.incrementAndGet();
 
         if (name == null || name.isBlank()) {
-            return new ArrayList<>(developerStore.values());
+            return developerRepository.findAll();
         }
-        String nameLower = name.toLowerCase();
-        return developerStore.values().stream()
-            .filter(d -> d.getName() != null &&
-                         d.getName().toLowerCase().contains(nameLower))
-            .collect(Collectors.toList());
+        return developerRepository.findByNameContainingIgnoreCase(name);
     }
 }

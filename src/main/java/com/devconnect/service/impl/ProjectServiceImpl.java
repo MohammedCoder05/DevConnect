@@ -1,50 +1,55 @@
 package com.devconnect.service.impl;
 
 import com.devconnect.model.Project;
+import com.devconnect.repository.ProjectRepository;
 import com.devconnect.service.ProjectService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * ProjectServiceImpl uses ProjectRepository for persistence (TICKET-012).
+ */
 @Service
+@Transactional(readOnly = true)
 public class ProjectServiceImpl implements ProjectService {
 
-    private final Map<Long, Project> projectStore = new ConcurrentHashMap<>();
-    private final AtomicLong idCounter = new AtomicLong(1);
+    private final ProjectRepository projectRepository;
+
+    public ProjectServiceImpl(ProjectRepository projectRepository) {
+        this.projectRepository = projectRepository;
+    }
 
     @Override
     public List<Project> getAllProjects() {
-        return new ArrayList<>(projectStore.values());
+        return projectRepository.findAll();
     }
 
     @Override
     public Optional<Project> getProjectById(Long id) {
-        return Optional.ofNullable(projectStore.get(id));
+        return projectRepository.findById(id);
     }
 
     @Override
+    @Transactional
     public Project createProject(Project project) {
         if (project.getTitle() == null || project.getTitle().isBlank()) {
             throw new RuntimeException("Project title is required");
         }
-        project.setId(idCounter.getAndIncrement());
-        project.setStatus("OPEN");
-        project.setCreatedAt(LocalDateTime.now());
-        projectStore.put(project.getId(), project);
-        return project;
+        if (project.getStatus() == null || project.getStatus().isBlank()) {
+            project.setStatus("OPEN");
+        }
+        return projectRepository.save(project);
     }
 
     @Override
+    @Transactional
     public void deleteProject(Long id) {
-        if (!projectStore.containsKey(id)) {
+        if (!projectRepository.existsById(id)) {
             throw new RuntimeException("Project not found: " + id);
         }
-        projectStore.remove(id);
+        projectRepository.deleteById(id);
     }
 }
