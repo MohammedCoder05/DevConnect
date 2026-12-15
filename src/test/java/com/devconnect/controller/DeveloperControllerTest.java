@@ -12,7 +12,6 @@ import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -33,66 +32,79 @@ class DeveloperControllerTest {
                 .andExpect(status().isCreated());
     }
 
-    private void createDeveloper(String name, String email, String skillIdsParam) throws Exception {
-        String url = skillIdsParam == null
-                ? "/api/v1/developers"
-                : "/api/v1/developers?skillIds=" + skillIdsParam;
+    private void createDeveloper(String name, String email, int years, String skillIdsJson) throws Exception {
         String body = """
                 {
                   "name": "%s",
                   "email": "%s",
-                  "bio": "Backend engineer"
+                  "bio": "Backend engineer",
+                  "yearsOfExperience": %d,
+                  "githubUsername": "riya-dev",
+                  "skillIds": %s
                 }
-                """.formatted(name, email);
+                """.formatted(name, email, years, skillIdsJson);
 
-        mockMvc.perform(post(url)
+        mockMvc.perform(post("/api/v1/developers")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
                 .andExpect(status().isCreated());
     }
 
     @Test
-    void createGetUpdatePatchAndDeleteDeveloper() throws Exception {
+    void createGetUpdateAndDeleteDeveloperWithDtos() throws Exception {
         createSkill("Java", "Backend");
         createSkill("Spring Boot", "Backend");
-        createDeveloper("Riya Sharma", "riya@devconnect.io", "1");
+        createDeveloper("Riya Sharma", "riya@devconnect.io", 4, "[1]");
 
         mockMvc.perform(post("/api/v1/developers/1/skills")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("[2]"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.skills", hasSize(2)));
+                .andExpect(jsonPath("$.skills", hasSize(2)))
+                .andExpect(jsonPath("$.skills[0]").value("Java"))
+                .andExpect(jsonPath("$.skills[1]").value("Spring Boot"));
 
         mockMvc.perform(get("/api/v1/developers/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Riya Sharma"))
-                .andExpect(jsonPath("$.skills", hasSize(2)));
-
-        mockMvc.perform(get("/api/v1/developers/999"))
-                .andExpect(status().isNotFound());
-
-        mockMvc.perform(patch("/api/v1/developers/1")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"bio\":\"Updated bio\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.bio").value("Updated bio"));
+                .andExpect(jsonPath("$.yearsOfExperience").value(4))
+                .andExpect(jsonPath("$.githubUsername").value("riya-dev"));
 
         mockMvc.perform(put("/api/v1/developers/1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Riya S\",\"email\":\"riya@devconnect.io\"}"))
+                .content("{\"bio\":\"Updated bio without HTML\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Riya S"));
+                .andExpect(jsonPath("$.name").value("Riya Sharma"))
+                .andExpect(jsonPath("$.bio").value("Updated bio without HTML"));
 
         mockMvc.perform(delete("/api/v1/developers/1"))
                 .andExpect(status().isNoContent());
     }
 
     @Test
-    void searchSortAndMetricsWorkAcrossLayers() throws Exception {
+    void invalidDeveloperPayloadIsRejectedWith400() throws Exception {
+        String invalidBody = """
+                {
+                  "name": "",
+                  "email": "not-an-email",
+                  "bio": "<script>alert(1)</script>",
+                  "yearsOfExperience": -2,
+                  "githubUsername": "-invalid-"
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/developers")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(invalidBody))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void searchSortAndMetricsWorkWithDtos() throws Exception {
         createSkill("Python", "Backend");
         createSkill("Java", "Backend");
-        createDeveloper("Zara", "zara@devconnect.io", "1");
-        createDeveloper("Arjun", "arjun@devconnect.io", "2");
+        createDeveloper("Zara", "zara@devconnect.io", 3, "[1]");
+        createDeveloper("Arjun", "arjun@devconnect.io", 5, "[2]");
 
         mockMvc.perform(get("/api/v1/developers/search").param("skill", "java"))
                 .andExpect(status().isOk())

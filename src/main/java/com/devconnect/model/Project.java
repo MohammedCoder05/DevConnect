@@ -3,6 +3,7 @@ package com.devconnect.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +22,7 @@ public class Project {
     @Column(nullable = false, length = 200)
     private String title;
 
-    @Column(length = 2000)
+    @Column(length = 5000)
     private String description;
 
     @Enumerated(EnumType.STRING)
@@ -32,6 +33,14 @@ public class Project {
     @JoinColumn(name = "owner_id", nullable = false)
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Developer owner;
+
+    @Column(name = "max_team_size")
+    private Integer maxTeamSize;
+
+    private LocalDate deadline;
+
+    @Column(name = "repository_url", length = 500)
+    private String repositoryUrl;
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
@@ -81,6 +90,15 @@ public class Project {
 
     public Developer getOwner() { return owner; }
     public void setOwner(Developer owner) { this.owner = owner; }
+
+    public Integer getMaxTeamSize() { return maxTeamSize; }
+    public void setMaxTeamSize(Integer maxTeamSize) { this.maxTeamSize = maxTeamSize; }
+
+    public LocalDate getDeadline() { return deadline; }
+    public void setDeadline(LocalDate deadline) { this.deadline = deadline; }
+
+    public String getRepositoryUrl() { return repositoryUrl; }
+    public void setRepositoryUrl(String repositoryUrl) { this.repositoryUrl = repositoryUrl; }
 
     public List<Skill> getTechStack() { return techStack; }
     public void setTechStack(List<Skill> techStack) { this.techStack = techStack; }

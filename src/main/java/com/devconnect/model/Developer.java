@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Developer is a JPA entity mapped to the "developers" table with relational associations.
+ * Developer is a JPA entity mapped to the "developers" table.
  */
 @Entity
 @Table(name = "developers",
@@ -26,8 +26,14 @@ public class Developer {
     @Column(nullable = false, unique = true, length = 255)
     private String email;
 
-    @Column(length = 1000)
+    @Column(length = 2000)
     private String bio;
+
+    @Column(name = "years_of_experience")
+    private Integer yearsOfExperience;
+
+    @Column(name = "github_username", length = 39)
+    private String githubUsername;
 
     @Column(name = "github_url")
     private String githubUrl;
@@ -86,6 +92,12 @@ public class Developer {
 
     public String getBio() { return bio; }
     public void setBio(String bio) { this.bio = bio; }
+
+    public Integer getYearsOfExperience() { return yearsOfExperience; }
+    public void setYearsOfExperience(Integer yearsOfExperience) { this.yearsOfExperience = yearsOfExperience; }
+
+    public String getGithubUsername() { return githubUsername; }
+    public void setGithubUsername(String githubUsername) { this.githubUsername = githubUsername; }
 
     public String getGithubUrl() { return githubUrl; }
     public void setGithubUrl(String githubUrl) { this.githubUrl = githubUrl; }

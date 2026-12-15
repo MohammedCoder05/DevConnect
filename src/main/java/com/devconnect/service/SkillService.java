@@ -1,11 +1,12 @@
 package com.devconnect.service;
 
-import com.devconnect.model.Skill;
+import com.devconnect.dto.skill.CreateSkillRequest;
+import com.devconnect.dto.skill.SkillResponse;
 
 import java.util.List;
 
 public interface SkillService {
-    Skill addSkill(String name, String category);
-    List<Skill> getAllSkills();
+    SkillResponse addSkill(CreateSkillRequest request);
+    List<SkillResponse> getAllSkills();
     void deleteSkill(Long id);
 }

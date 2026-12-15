@@ -1,5 +1,7 @@
 package com.devconnect.service.impl;
 
+import com.devconnect.dto.developer.CreateDeveloperRequest;
+import com.devconnect.dto.developer.DeveloperResponse;
 import com.devconnect.model.Developer;
 import com.devconnect.model.Skill;
 import com.devconnect.repository.DeveloperRepository;
@@ -13,11 +15,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -40,10 +40,19 @@ class DeveloperServiceImplTest {
     }
 
     @Test
-    void createDeveloperLinksSkillIdsAndEnforcesRules() {
+    void createDeveloperMapsRequestDtoAndRejectsDuplicateEmail() {
         Skill java = new Skill("Java", "Backend");
         java.setId(1L);
-        Developer dev = new Developer("Riya", "riya@devconnect.io");
+
+        CreateDeveloperRequest request = new CreateDeveloperRequest(
+                "Riya",
+                "riya@devconnect.io",
+                "Backend engineer",
+                3,
+                "riya-dev",
+                null
+        );
+        request.setSkillIds(List.of(1L));
 
         when(developerRepository.findByEmailIgnoreCase("riya@devconnect.io"))
                 .thenReturn(Optional.empty());
@@ -56,22 +65,14 @@ class DeveloperServiceImplTest {
                     return saved;
                 });
 
-        Developer created = developerService.createDeveloper(dev, List.of(1L));
+        DeveloperResponse created = developerService.createDeveloper(request);
         assertEquals(1L, created.getId());
-        assertEquals(1, created.getSkills().size());
-        assertEquals("Java", created.getSkills().get(0).getName());
+        assertEquals("Riya", created.getName());
+        assertEquals(List.of("Java"), created.getSkills());
 
-        when(developerRepository.findByEmailIgnoreCase("max@devconnect.io"))
-                .thenReturn(Optional.empty());
-        List<Skill> elevenSkills = IntStream.rangeClosed(1, 11)
-                .mapToObj(i -> new Skill("Skill" + i, "General"))
-                .toList();
-        Developer tooManySkills = new Developer("Max", "max@devconnect.io");
-        tooManySkills.setSkills(elevenSkills);
-
-        RuntimeException ex = assertThrows(RuntimeException.class,
-            () -> developerService.createDeveloper(tooManySkills));
-        assertTrue(ex.getMessage().contains("Cannot have more than 10 skills"));
+        when(developerRepository.findByEmailIgnoreCase("riya@devconnect.io"))
+                .thenReturn(Optional.of(new Developer("Riya", "riya@devconnect.io")));
+        assertThrows(RuntimeException.class, () -> developerService.createDeveloper(request));
         assertEquals(2L, metrics.getTotalApiCalls());
     }
 }

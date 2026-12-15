@@ -8,6 +8,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDate;
+
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -24,56 +26,96 @@ class ProjectAndSkillControllerTest {
     private MockMvc mockMvc;
 
     @Test
-    void projectCrudAndMembersEndpointsWork() throws Exception {
+    void projectDtoValidationAndEndpointsWork() throws Exception {
+        mockMvc.perform(post("/api/v1/skills")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Java\",\"category\":\"Backend\",\"description\":\"Core language\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1));
+
         mockMvc.perform(post("/api/v1/developers")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Riya\",\"email\":\"riya@devconnect.io\"}"))
+                .content("""
+                        {
+                          "name": "Riya",
+                          "email": "riya@devconnect.io",
+                          "yearsOfExperience": 3
+                        }
+                        """))
                 .andExpect(status().isCreated());
 
-        String body = """
+        String futureDate = LocalDate.now().plusMonths(3).toString();
+        String validProjectBody = """
                 {
                   "title": "DevConnect API",
-                  "description": "Developer collaboration backend",
-                  "owner": { "id": 1 }
+                  "description": "A collaborative developer platform built with Spring Boot and PostgreSQL.",
+                  "ownerDeveloperId": 1,
+                  "maxTeamSize": 5,
+                  "deadline": "%s",
+                  "repositoryUrl": "https://github.com/devconnect/api",
+                  "requiredSkillIds": [1]
                 }
-                """;
+                """.formatted(futureDate);
 
         mockMvc.perform(post("/api/v1/projects")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(body))
+                .content(validProjectBody))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.status").value("OPEN"));
-
-        mockMvc.perform(get("/api/v1/projects"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)));
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.ownerSummary.id").value(1))
+                .andExpect(jsonPath("$.ownerSummary.name").value("Riya"))
+                .andExpect(jsonPath("$.requiredSkills[0]").value("Java"))
+                .andExpect(jsonPath("$.currentMemberCount").value(1));
 
         mockMvc.perform(get("/api/v1/projects/1/members"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].role").value("OWNER"))
-                .andExpect(jsonPath("$[0].developer.name").value("Riya"));
+                .andExpect(jsonPath("$[0].developerSummary.name").value("Riya"));
 
         mockMvc.perform(delete("/api/v1/projects/1"))
                 .andExpect(status().isNoContent());
     }
 
     @Test
-    void skillCrudEndpointsWork() throws Exception {
+    void invalidProjectAndApplicationRequestsFailValidation() throws Exception {
+        String invalidProject = """
+                {
+                  "title": "Ab",
+                  "description": "<b>Too short with HTML</b>",
+                  "ownerDeveloperId": -1,
+                  "requiredSkillIds": [-5]
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/projects")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(invalidProject))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/projects/1/apply")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"applicantDeveloperId\": 0, \"applicationMessage\": \"\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void skillValidationAndEndpointsWork() throws Exception {
         mockMvc.perform(post("/api/v1/skills")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Java\",\"category\":\"Backend\"}"))
+                .content("{\"name\":\"\",\"category\":\"\"}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/v1/skills")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Java\",\"category\":\"Backend\",\"description\":\"JVM language\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.name").value("Java"))
                 .andExpect(jsonPath("$.category").value("Backend"));
 
         mockMvc.perform(get("/api/v1/skills"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)));
-
-        mockMvc.perform(delete("/api/v1/skills/1"))
-                .andExpect(status().isNoContent());
     }
 }

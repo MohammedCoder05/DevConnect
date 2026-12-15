@@ -1,5 +1,7 @@
 package com.devconnect.service.impl;
 
+import com.devconnect.dto.skill.CreateSkillRequest;
+import com.devconnect.dto.skill.SkillResponse;
 import com.devconnect.model.Skill;
 import com.devconnect.repository.SkillRepository;
 import com.devconnect.service.SkillService;
@@ -7,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -20,21 +23,26 @@ public class SkillServiceImpl implements SkillService {
 
     @Override
     @Transactional
-    public Skill addSkill(String name, String category) {
-        if (name == null || name.isBlank()) {
-            throw new RuntimeException("Skill name is required");
+    public SkillResponse addSkill(CreateSkillRequest request) {
+        String trimmedName = request.getName().trim();
+        if (skillRepository.existsByNameIgnoreCase(trimmedName)) {
+            throw new RuntimeException("Skill already exists: " + trimmedName);
         }
-        String trimmed = name.trim();
-        if (skillRepository.existsByNameIgnoreCase(trimmed)) {
-            throw new RuntimeException("Skill already exists: " + trimmed);
-        }
-        Skill skill = new Skill(trimmed, category);
-        return skillRepository.save(skill);
+
+        Skill skill = new Skill();
+        skill.setName(trimmedName);
+        skill.setCategory(request.getCategory().trim());
+        skill.setDescription(request.getDescription());
+
+        return SkillResponse.from(skillRepository.save(skill));
     }
 
     @Override
-    public List<Skill> getAllSkills() {
-        return skillRepository.findAll();
+    public List<SkillResponse> getAllSkills() {
+        return skillRepository.findAll()
+                .stream()
+                .map(SkillResponse::from)
+                .collect(Collectors.toList());
     }
 
     @Override

@@ -6,7 +6,7 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 /**
- * ProjectMember links a Developer to a Project with a role (TICKET-016).
+ * ProjectMember links a Developer to a Project with a role and status.
  */
 @Entity
 @Table(name = "project_members",
@@ -34,11 +34,17 @@ public class ProjectMember {
     @Column(length = 20)
     private MemberRole role = MemberRole.CONTRIBUTOR;
 
+    @Column(nullable = false, length = 20)
+    private String status = "ACTIVE";
+
     @Column(name = "joined_at", updatable = false)
     private LocalDateTime joinedAt;
 
     @PrePersist
     protected void onCreate() {
+        if (status == null || status.isBlank()) {
+            status = "ACTIVE";
+        }
         joinedAt = LocalDateTime.now();
     }
 
@@ -55,6 +61,9 @@ public class ProjectMember {
 
     public MemberRole getRole() { return role; }
     public void setRole(MemberRole role) { this.role = role; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
 
     public LocalDateTime getJoinedAt() { return joinedAt; }
     public void setJoinedAt(LocalDateTime joinedAt) { this.joinedAt = joinedAt; }

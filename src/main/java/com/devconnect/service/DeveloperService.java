@@ -1,33 +1,26 @@
 package com.devconnect.service;
 
-import com.devconnect.model.Developer;
+import com.devconnect.dto.developer.CreateDeveloperRequest;
+import com.devconnect.dto.developer.DeveloperResponse;
+import com.devconnect.dto.developer.UpdateDeveloperRequest;
 
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
-/**
- * DeveloperService defines the business operations for developer profiles.
- */
 public interface DeveloperService {
 
-    List<Developer> getAllDevelopers();
+    DeveloperResponse createDeveloper(CreateDeveloperRequest request);
 
-    Optional<Developer> getDeveloperById(Long id);
+    List<DeveloperResponse> getAllDevelopers();
 
-    Developer createDeveloper(Developer developer);
+    DeveloperResponse getDeveloperById(Long id);
 
-    Developer createDeveloper(Developer developer, List<Long> skillIds);
+    DeveloperResponse updateDeveloper(Long id, UpdateDeveloperRequest request);
 
-    Developer addSkillsToDeveloper(Long developerId, List<Long> skillIds);
-
-    Developer updateDeveloper(Long id, Developer developer);
-
-    Developer patchDeveloper(Long id, Map<String, Object> updates);
+    DeveloperResponse addSkillsToDeveloper(Long developerId, List<Long> skillIds);
 
     void deleteDeveloper(Long id);
 
-    List<Developer> searchBySkill(String skill);
+    List<DeveloperResponse> searchBySkill(String skill);
 
-    List<Developer> searchByName(String name);
+    List<DeveloperResponse> searchByName(String name);
 }

@@ -1,18 +1,25 @@
 package com.devconnect.controller;
 
-import com.devconnect.model.Developer;
+import com.devconnect.dto.developer.CreateDeveloperRequest;
+import com.devconnect.dto.developer.DeveloperResponse;
+import com.devconnect.dto.developer.UpdateDeveloperRequest;
 import com.devconnect.service.DeveloperService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 
 /**
- * DeveloperController handles HTTP layer only.
+ * REST controller for Developer resources in DevConnect.
  */
+@Validated
 @RestController
 @RequestMapping("/api/v1/developers")
 public class DeveloperController {
@@ -23,16 +30,23 @@ public class DeveloperController {
         this.developerService = developerService;
     }
 
+    @PostMapping
+    public ResponseEntity<DeveloperResponse> createDeveloper(
+            @Valid @RequestBody CreateDeveloperRequest request) {
+        DeveloperResponse response = developerService.createDeveloper(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
     @GetMapping
-    public ResponseEntity<List<Developer>> getAllDevelopers(
+    public ResponseEntity<List<DeveloperResponse>> getAllDevelopers(
             @RequestParam(required = false) String sort,
             @RequestParam(required = false, defaultValue = "asc") String order) {
 
-        List<Developer> developers = developerService.getAllDevelopers();
+        List<DeveloperResponse> developers = developerService.getAllDevelopers();
 
         if ("name".equalsIgnoreCase(sort)) {
-            Comparator<Developer> comparator = Comparator.comparing(
-                Developer::getName,
+            Comparator<DeveloperResponse> comparator = Comparator.comparing(
+                DeveloperResponse::getName,
                 Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)
             );
             if ("desc".equalsIgnoreCase(order)) {
@@ -45,55 +59,40 @@ public class DeveloperController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Developer> getDeveloperById(@PathVariable Long id) {
-        return developerService.getDeveloperById(id)
-            .map(ResponseEntity::ok)
-            .orElse(ResponseEntity.notFound().build());
-    }
-
-    @PostMapping
-    public ResponseEntity<Developer> createDeveloper(
-            @RequestBody Developer developer,
-            @RequestParam(required = false) List<Long> skillIds) {
-        Developer created = developerService.createDeveloper(developer, skillIds);
-        return ResponseEntity.status(HttpStatus.CREATED).body(created);
-    }
-
-    @PostMapping("/{id}/skills")
-    public ResponseEntity<Developer> addSkillsToDeveloper(
-            @PathVariable Long id,
-            @RequestBody List<Long> skillIds) {
-        return ResponseEntity.ok(developerService.addSkillsToDeveloper(id, skillIds));
+    public ResponseEntity<DeveloperResponse> getDeveloperById(
+            @Positive(message = "Developer ID must be positive") @PathVariable Long id) {
+        return ResponseEntity.ok(developerService.getDeveloperById(id));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Developer> updateDeveloper(
-            @PathVariable Long id,
-            @RequestBody Developer developer) {
-        Developer updated = developerService.updateDeveloper(id, developer);
-        return ResponseEntity.ok(updated);
+    public ResponseEntity<DeveloperResponse> updateDeveloper(
+            @Positive(message = "Developer ID must be positive") @PathVariable Long id,
+            @Valid @RequestBody UpdateDeveloperRequest request) {
+        DeveloperResponse response = developerService.updateDeveloper(id, request);
+        return ResponseEntity.ok(response);
     }
 
-    @PatchMapping("/{id}")
-    public ResponseEntity<Developer> patchDeveloper(
-            @PathVariable Long id,
-            @RequestBody Map<String, Object> updates) {
-        Developer updated = developerService.patchDeveloper(id, updates);
-        return ResponseEntity.ok(updated);
+    @PostMapping("/{id}/skills")
+    public ResponseEntity<DeveloperResponse> addSkillsToDeveloper(
+            @Positive(message = "Developer ID must be positive") @PathVariable Long id,
+            @NotEmpty(message = "Skill IDs must not be empty")
+            @RequestBody List<@NotNull @Positive Long> skillIds) {
+        return ResponseEntity.ok(developerService.addSkillsToDeveloper(id, skillIds));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteDeveloper(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteDeveloper(
+            @Positive(message = "Developer ID must be positive") @PathVariable Long id) {
         developerService.deleteDeveloper(id);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<Developer>> search(
+    public ResponseEntity<List<DeveloperResponse>> search(
             @RequestParam(required = false) String skill,
             @RequestParam(required = false) String name) {
 
-        List<Developer> results;
+        List<DeveloperResponse> results;
         if (skill != null && !skill.isBlank()) {
             results = developerService.searchBySkill(skill);
         } else if (name != null && !name.isBlank()) {
